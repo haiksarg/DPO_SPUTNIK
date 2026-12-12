@@ -1,4 +1,5 @@
 import math
+from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -29,12 +30,8 @@ def classify_vegetation(
     return mask
 
 
-def write_mask(scene: Scene, threshold: float, output: Path) -> None:
-    """Write a complete vegetation GeoTIFF on the input reference grid."""
-    if output.resolve() in {
-        path.resolve() for path in (scene.red, scene.nir, scene.valid)
-    }:
-        raise ValueError("Output must be distinct from the scene inputs")
+@contextmanager
+def open_scene_rasters(scene: Scene):
     with (
         rasterio.open(scene.red) as red,
         rasterio.open(scene.nir) as nir,
@@ -49,7 +46,16 @@ def write_mask(scene: Scene, threshold: float, output: Path) -> None:
                 red.crs,
             ):
                 raise ValueError(f"{dataset.name}: does not match the red band grid")
+        yield red, nir, valid
 
+
+def write_mask(scene: Scene, threshold: float, output: Path) -> None:
+    """Write a complete vegetation GeoTIFF on the input reference grid."""
+    if output.resolve() in {
+        path.resolve() for path in (scene.red, scene.nir, scene.valid)
+    }:
+        raise ValueError("Output must be distinct from the scene inputs")
+    with open_scene_rasters(scene) as (red, nir, valid):
         output.parent.mkdir(parents=True, exist_ok=True)
         with TemporaryDirectory(dir=output.parent) as temp:
             target = Path(temp) / "vegetation.tif"

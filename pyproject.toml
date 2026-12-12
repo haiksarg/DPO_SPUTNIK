@@ -7,7 +7,7 @@ name = "dpo-sputnik"
 version = "0.1.0"
 description = "Vegetation cover in urban parks from Sentinel-2 scenes"
 requires-python = ">=3.12"
-dependencies = ["numpy>=1.26,<3", "rasterio>=1.4,<2"]
+dependencies = ["numpy>=1.26,<3", "psutil>=6,<8", "rasterio>=1.4,<2"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8,<10", "ruff>=0.9,<1"]
