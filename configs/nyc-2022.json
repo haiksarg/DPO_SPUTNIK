@@ -1,0 +1,12 @@
+{
+  "periods": ["spring", "summer"],
+  "epsg": 32618,
+  "spring_scene": "../runs/nyc-inputs/NYC-Data/data/scenes/2022-03-18/scene.json",
+  "summer_scene": "../runs/nyc-inputs/NYC-Data/data/scenes/2022-07-19/scene.json",
+  "parks": "../runs/nyc-inputs/NYC-Data/data/parks.gpkg",
+  "reference": "../runs/nyc-inputs/NYC-Evaluation/reference.gpkg",
+  "ndvi_threshold": 0.5,
+  "min_coverage_pct": 90,
+  "statistics_module": "dpo_sputnik.park_statistics",
+  "evaluation_module": "dpo_sputnik.reference_evaluation"
+}

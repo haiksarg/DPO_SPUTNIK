@@ -32,7 +32,13 @@ GeoTIFF сохраняет исходную сетку. Коды маски: `1`
 
 ## Запуск проекта на двух датах
 
-См. [сквозной запуск, интерфейсы стадий и проверку релиза](docs/pipeline.md). Начальный конфиг — [project.example.json](configs/project.example.json).
+Распакуйте `NYC-Data.zip` и `NYC-Evaluation.zip` в `runs/nyc-inputs/`. Затем запустите расчёт.
+
+```bash
+dpo-sputnik run --config configs/nyc-2022.json --run-dir runs/nyc-2022
+```
+
+См. [сквозной запуск и проверку релиза](docs/pipeline.md), [переход на Нью-Йорк и подтверждённые результаты](docs/nyc-migration.md) и [текст предзащиты](docs/predefense.md).
 
 ## Работа в GitHub
 

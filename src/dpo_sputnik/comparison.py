@@ -5,7 +5,8 @@ from pathlib import Path
 import numpy as np
 import rasterio
 
-from dpo_sputnik.pipeline import EVALUATION_FILE, MASK_FILES, STATISTICS_FILES
+from dpo_sputnik.pipeline import EVALUATION_FILE, STATISTICS_FILES
+from dpo_sputnik.project import SEASONS, mask_filenames
 
 
 def _mask_matches(expected: Path, actual: Path) -> bool:
@@ -42,13 +43,19 @@ def compare_results(expected: Path, actual: Path) -> dict:
     right = _json(actual / "run.json")
     if left.get("status") != "passed" or right.get("status") != "passed":
         raise ValueError("Comparison requires two successful runs")
+    periods = tuple(left["parameters"].get("periods", SEASONS))
+    if periods != tuple(right["parameters"].get("periods", SEASONS)):
+        return {"passed": False, "checks": {"periods": False}}
     checks = {
         "source_commit": left["environment"].get("git_commit")
         == right["environment"].get("git_commit"),
         "inputs_and_parameters": all(
             left[key] == right[key] for key in ("inputs", "parameters")
         ),
-        **{name: _mask_matches(expected / name, actual / name) for name in MASK_FILES},
+        **{
+            name: _mask_matches(expected / name, actual / name)
+            for name in mask_filenames(periods)
+        },
         **{
             name: _table(expected / name) == _table(actual / name)
             for name in STATISTICS_FILES[:2]

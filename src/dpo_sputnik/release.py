@@ -2,7 +2,8 @@ import json
 import re
 from pathlib import Path
 
-from dpo_sputnik.pipeline import RESULT_FILES
+from dpo_sputnik.pipeline import result_files
+from dpo_sputnik.project import SEASONS
 from dpo_sputnik.provenance import file_record, write_json
 
 MANIFEST_NAME = "release-manifest.json"
@@ -37,8 +38,9 @@ def _release_record(
     if run.get("status") != "passed":
         raise ValueError("Release requires a successful full run")
     outputs = run.get("outputs", {})
+    results = result_files(tuple(run["parameters"].get("periods", SEASONS)))
     if not isinstance(outputs, dict) or any(
-        name not in assets or outputs.get(name) != assets[name] for name in RESULT_FILES
+        name not in assets or outputs.get(name) != assets[name] for name in results
     ):
         raise ValueError("Package outputs differ from the successful run report")
     if (
@@ -47,9 +49,7 @@ def _release_record(
     ):
         raise ValueError("Specify distinct report, slides and demonstration files")
     for name in materials.values():
-        if name in (*RESULT_FILES, "run.json") or not assets.get(name, {}).get(
-            "size_bytes"
-        ):
+        if name in (*results, "run.json") or not assets.get(name, {}).get("size_bytes"):
             raise ValueError(f"Missing, empty or invalid material: {name}")
     environment = run.get("environment", {})
     commit = environment.get("git_commit")

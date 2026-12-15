@@ -11,7 +11,13 @@ from time import perf_counter
 import psutil
 
 from dpo_sputnik.mask import write_mask
-from dpo_sputnik.project import SEASONS, Project, validate_inputs
+from dpo_sputnik.project import (
+    SEASONS,
+    Project,
+    mask_filenames,
+    season_columns,
+    validate_inputs,
+)
 from dpo_sputnik.provenance import environment, file_record, write_json
 from dpo_sputnik.scene import Scene
 
@@ -27,18 +33,7 @@ PARK_COLUMNS = (
     "coverage_pct",
     "quality_flag",
 )
-SEASON_COLUMNS = (
-    "park_id",
-    "summer_date",
-    "autumn_date",
-    "common_valid_area_ha",
-    "common_coverage_pct",
-    "summer_vegetation_pct",
-    "autumn_vegetation_pct",
-    "change_pp",
-    "quality_flag",
-)
-MASK_FILES = ("vegetation_summer.tif", "vegetation_autumn.tif")
+SEASON_COLUMNS = season_columns(SEASONS)
 STATISTICS_FILES = (
     "park_vegetation.csv",
     "season_comparison.csv",
@@ -46,7 +41,6 @@ STATISTICS_FILES = (
     "map.png",
 )
 EVALUATION_FILE = "evaluation.json"
-RESULT_FILES = MASK_FILES + STATISTICS_FILES + (EVALUATION_FILE,)
 RSS_INTERVAL_SECONDS = 0.02
 
 
@@ -74,7 +68,7 @@ def _input_records(config: Path, project: Project, scenes: tuple[Scene, Scene]) 
                 "rgb": file_record(scene.rgb),
             }
             for season, scene, manifest in zip(
-                SEASONS, scenes, project.manifests, strict=True
+                project.periods, scenes, project.manifests, strict=True
             )
         },
     }
@@ -101,8 +95,12 @@ def _csv_keys(
     return [tuple(row[key] for key in keys) for row in rows]
 
 
+def result_files(periods: tuple[str, str]) -> tuple[str, ...]:
+    return mask_filenames(periods) + STATISTICS_FILES + (EVALUATION_FILE,)
+
+
 def _check_outputs(context: StageContext, park_ids: set[str]) -> None:
-    for name in RESULT_FILES:
+    for name in result_files(context.config.periods):
         path = context.output / name
         if not path.is_file() or path.stat().st_size == 0:
             raise ValueError(f"Missing or empty output: {name}")
@@ -123,8 +121,8 @@ def _check_outputs(context: StageContext, park_ids: set[str]) -> None:
         )
     actual = _csv_keys(
         context.output / STATISTICS_FILES[1],
-        SEASON_COLUMNS,
-        ("park_id", "summer_date", "autumn_date"),
+        season_columns(context.config.periods),
+        ("park_id", *(f"{period}_date" for period in context.config.periods)),
     )
     if len(actual) != 4 or set(actual) != {(park, summer, autumn) for park in park_ids}:
         raise ValueError(
@@ -198,14 +196,16 @@ def run_project(config_path: Path, run_dir: Path) -> Path:
         report["parameters"] = {
             "ndvi_threshold": project.threshold,
             "min_coverage_pct": project.min_coverage_pct,
-            "crs": "EPSG:32637",
+            "crs": f"EPSG:{project.epsg}",
+            "periods": list(project.periods),
             "resolution_m": 10,
             "statistics_module": project.statistics_module,
             "evaluation_module": project.evaluation_module,
         }
         with TemporaryDirectory(dir=run_dir) as temporary:
             output = Path(temporary)
-            masks = (output / MASK_FILES[0], output / MASK_FILES[1])
+            first_mask, last_mask = mask_filenames(project.periods)
+            masks = (output / first_mask, output / last_mask)
             context = StageContext(project, scenes, masks, output)
             advance("mask")
             for scene, path in zip(scenes, masks, strict=True):
@@ -219,7 +219,8 @@ def run_project(config_path: Path, run_dir: Path) -> Path:
             if _input_records(config_path, project, scenes) != report["inputs"]:
                 raise ValueError("Project inputs changed during the run")
             report["outputs"] = {
-                name: file_record(output / name) for name in RESULT_FILES
+                name: file_record(output / name)
+                for name in result_files(project.periods)
             }
             finish_measurement()
             report["status"] = "passed"

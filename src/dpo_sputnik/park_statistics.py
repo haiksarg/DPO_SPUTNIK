@@ -22,6 +22,9 @@ from rasterio.crs import CRS
 from rasterio.errors import RasterioError
 from shapely.errors import GEOSException
 
+from dpo_sputnik.cartography import render_maps
+from dpo_sputnik.project import SEASONS, season_columns
+
 PARK_COLUMNS = (
     "park_id",
     "park_name",
@@ -34,17 +37,7 @@ PARK_COLUMNS = (
     "coverage_pct",
     "quality_flag",
 )
-SEASON_COLUMNS = (
-    "park_id",
-    "summer_date",
-    "autumn_date",
-    "common_valid_area_ha",
-    "common_coverage_pct",
-    "summer_vegetation_pct",
-    "autumn_vegetation_pct",
-    "change_pp",
-    "quality_flag",
-)
+SEASON_COLUMNS = season_columns(SEASONS)
 PARK_TABLE = "park_vegetation.csv"
 SEASON_TABLE = "season_comparison.csv"
 PARKS_LAYER = "parks"
@@ -104,7 +97,7 @@ def _geometry(blob: bytes, where: str) -> shapely.Geometry:
         raise ContractError(f"{where}: unreadable geometry ({error})") from error
 
 
-def read_parks(path: Path) -> list[Park]:
+def read_parks(path: Path, epsg: int = CRS_EPSG) -> list[Park]:
     """Read and check the parks layer of a GeoPackage."""
     try:
         with closing(
@@ -123,9 +116,9 @@ def read_parks(path: Path) -> list[Park]:
             ).fetchall()
     except sqlite3.Error as error:
         raise ContractError(f"{path}: unreadable GeoPackage ({error})") from error
-    if geometry_type.upper() not in {"POLYGON", "MULTIPOLYGON"} or srs_id != CRS_EPSG:
+    if geometry_type.upper() not in {"POLYGON", "MULTIPOLYGON"} or srs_id != epsg:
         raise ContractError(
-            f"{path}: expected a Polygon or MultiPolygon layer in EPSG:{CRS_EPSG}, "
+            f"{path}: expected a Polygon or MultiPolygon layer in EPSG:{epsg}, "
             f"got {geometry_type} in srs_id {srs_id}"
         )
     parks = []
@@ -149,7 +142,7 @@ def read_parks(path: Path) -> list[Park]:
     return parks
 
 
-def read_mask(path: Path) -> Mask:
+def read_mask(path: Path, epsg: int = CRS_EPSG) -> Mask:
     """Read a vegetation mask and check codes, NoData, CRS and source tags."""
     with rasterio.open(path) as dataset:
         if dataset.count != 1 or dataset.dtypes[0] != "uint8":
@@ -158,8 +151,8 @@ def read_mask(path: Path) -> Mask:
             raise ContractError(
                 f"{path}: expected NoData {NO_DATA}, got {dataset.nodata}"
             )
-        if dataset.crs is None or dataset.crs.to_epsg() != CRS_EPSG:
-            raise ContractError(f"{path}: expected EPSG:{CRS_EPSG}, got {dataset.crs}")
+        if dataset.crs is None or dataset.crs.to_epsg() != epsg:
+            raise ContractError(f"{path}: expected EPSG:{epsg}, got {dataset.crs}")
         transform = dataset.transform
         if transform.b != 0 or transform.d != 0 or transform.a <= 0 or transform.e >= 0:
             raise ContractError(f"{path}: expected a north-up grid without rotation")
@@ -242,13 +235,17 @@ def _check_pair(summer: Mask, autumn: Mask) -> None:
         )
     if summer.date >= autumn.date:
         raise ContractError(
-            f"expected the summer date before the autumn date, "
+            f"expected the summer date before the autumn date in the default configuration, "
             f"got {summer.date} and {autumn.date}"
         )
 
 
 def compute_tables(
-    parks: list[Park], summer: Mask, autumn: Mask, min_coverage_pct: float
+    parks: list[Park],
+    summer: Mask,
+    autumn: Mask,
+    min_coverage_pct: float,
+    periods: tuple[str, str] = SEASONS,
 ) -> tuple[list[dict], list[dict]]:
     """Rows of park_vegetation.csv and season_comparison.csv."""
     if not 0 <= min_coverage_pct <= 100:
@@ -290,12 +287,12 @@ def compute_tables(
         season_rows.append(
             {
                 "park_id": park.park_id,
-                "summer_date": summer.date.isoformat(),
-                "autumn_date": autumn.date.isoformat(),
+                f"{periods[0]}_date": summer.date.isoformat(),
+                f"{periods[1]}_date": autumn.date.isoformat(),
                 "common_valid_area_ha": _ha(common_area),
                 "common_coverage_pct": _fmt(common_coverage),
-                "summer_vegetation_pct": _fmt(summer_pct),
-                "autumn_vegetation_pct": _fmt(autumn_pct),
+                f"{periods[0]}_vegetation_pct": _fmt(summer_pct),
+                f"{periods[1]}_vegetation_pct": _fmt(autumn_pct),
                 "change_pp": _fmt(change),
                 "quality_flag": _flag(common_coverage, min_coverage_pct),
             }
@@ -303,14 +300,19 @@ def compute_tables(
     return park_rows, season_rows
 
 
-def write_tables(park_rows: list[dict], season_rows: list[dict], output: Path) -> None:
+def write_tables(
+    park_rows: list[dict],
+    season_rows: list[dict],
+    output: Path,
+    periods: tuple[str, str] = SEASONS,
+) -> None:
     """Publish both CSV files together; on failure neither file is replaced."""
     output.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output) as temp:
         staged = []
         for name, columns, rows in (
             (PARK_TABLE, PARK_COLUMNS, park_rows),
-            (SEASON_TABLE, SEASON_COLUMNS, season_rows),
+            (SEASON_TABLE, season_columns(periods), season_rows),
         ):
             target = Path(temp) / name
             with target.open("w", encoding="utf-8", newline="") as stream:
@@ -328,28 +330,37 @@ def build_statistics(
     autumn_mask: Path,
     min_coverage_pct: float,
     output: Path,
+    *,
+    epsg: int = CRS_EPSG,
+    periods: tuple[str, str] = SEASONS,
 ) -> tuple[list[dict], list[dict]]:
-    parks = read_parks(parks_path)
-    summer, autumn = read_mask(summer_mask), read_mask(autumn_mask)
-    park_rows, season_rows = compute_tables(parks, summer, autumn, min_coverage_pct)
-    write_tables(park_rows, season_rows, output)
+    parks = read_parks(parks_path, epsg)
+    summer, autumn = read_mask(summer_mask, epsg), read_mask(autumn_mask, epsg)
+    park_rows, season_rows = compute_tables(
+        parks, summer, autumn, min_coverage_pct, periods
+    )
+    write_tables(park_rows, season_rows, output, periods)
     return park_rows, season_rows
 
 
 def run(context) -> None:
     """Statistics stage of the project run: tables from the two run masks."""
-    summer, autumn = (read_mask(path) for path in context.masks)
+    periods = getattr(context.config, "periods", SEASONS)
+    epsg = getattr(context.config, "epsg", CRS_EPSG)
+    summer, autumn = (read_mask(path, epsg) for path in context.masks)
     for scene, mask in zip(context.scenes, (summer, autumn), strict=True):
         if (scene.scene_id, scene.date) != (mask.scene_id, mask.date):
             raise ContractError(
                 f"{mask.path}: tags {mask.scene_id} {mask.date} do not match "
                 f"scene {scene.scene_id} {scene.date}"
             )
-    parks = read_parks(context.config.parks)
+    parks = read_parks(context.config.parks, epsg)
     park_rows, season_rows = compute_tables(
-        parks, summer, autumn, context.config.min_coverage_pct
+        parks, summer, autumn, context.config.min_coverage_pct, periods
     )
-    write_tables(park_rows, season_rows, context.output)
+    write_tables(park_rows, season_rows, context.output, periods)
+    if all(getattr(scene, "rgb", None) is not None for scene in context.scenes):
+        render_maps(context, parks, park_rows)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -358,18 +369,27 @@ def main(argv: list[str] | None = None) -> None:
         description="Park vegetation tables from two masks and a parks GeoPackage",
     )
     parser.add_argument("--parks", type=Path, required=True)
-    parser.add_argument("--summer-mask", type=Path, required=True)
-    parser.add_argument("--autumn-mask", type=Path, required=True)
+    parser.add_argument("--first-mask", "--summer-mask", type=Path, required=True)
+    parser.add_argument("--last-mask", "--autumn-mask", type=Path, required=True)
+    parser.add_argument("--epsg", type=int, default=CRS_EPSG)
+    parser.add_argument(
+        "--periods",
+        nargs=2,
+        choices=("spring", "summer", "autumn", "winter"),
+        default=SEASONS,
+    )
     parser.add_argument("--min-coverage-pct", type=float, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
         build_statistics(
             args.parks,
-            args.summer_mask,
-            args.autumn_mask,
+            args.first_mask,
+            args.last_mask,
             args.min_coverage_pct,
             args.output_dir,
+            epsg=args.epsg,
+            periods=tuple(args.periods),
         )
     except (OSError, RasterioError, ValueError) as error:
         parser.error(f"statistics stage stopped: {error}")
