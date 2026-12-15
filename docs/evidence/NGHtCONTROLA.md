@@ -16,3 +16,21 @@
 - **Как повторить:** `python -m pytest -q tests/test_park_statistics.py`; таблицы — `python -m dpo_sputnik.park_statistics --parks … --summer-mask … --autumn-mask … --min-coverage-pct 90 --output-dir …` (подробно в `docs/statistics.md`).
 - **Что получилось:** `python -m pytest -q` — 24 passed (8 тестов маски и 16 статистики), Ruff без замечаний. Девять ошибок контракта завершают стадию с кодом 2 и сообщением `statistics stage stopped: …`, таблицы при этом не пишутся и прежние не перезаписываются.
 - **Передано и ограничения:** формат `run(context)` совпадает с общим запуском Айка (`statistics_module`). Карту QGIS и `map.png` добавлю на шаге 2 на реальных входах Андрея. Добавлена зависимость `shapely>=2,<3`. На macOS 14 arm64 последней `rasterio` нет готового колеса, она ставится командой `python -m pip install --only-binary=rasterio "rasterio>=1.4,<2"`.
+
+## Шаг 2. Таблицы, QGIS, PNG, тесты и ручная сверка
+
+- **Дата, issue / PR и коммит:** 15.12.2026, #3, [PR #7](https://github.com/haiksarg/DPO_SPUTNIK/pull/7), коммиты [`6685a30`](https://github.com/NGHtCONTROLA/DPO_SPUTNIK/commit/6685a30) (переход на контракт NYC) и [`393b0d6`](https://github.com/NGHtCONTROLA/DPO_SPUTNIK/commit/393b0d684f0b098e5b579cc20d16ed7cb6ac2924) (карта QGIS и доказательства).
+- **Что сделал и какой критерий закрыл:** перевёл стадию на контракт NYC из PR #9: весна и лето, `change_pp` — летняя доля минус весенняя, CRS — зона WGS 84 / UTM из данных (EPSG:32618), зона парков должна совпадать с зоной масок. Посчитал обе таблицы, собрал проект QGIS скриптом `maps/build_parks_project.py`, выгрузил PNG из макета и вручную сверил строку Central Park по маске.
+- **Входы:** пакет NYC-Data — `parks.gpkg` (B073, M010, M058, X010) и сцены 2022-03-18 и 2022-07-19 из PR #8; все 328 файлов совпали с `SHA256.csv`. Маски — `dpo-sputnik mask --threshold 0.50`, порог покрытия 90 %.
+- **Как повторить:** команды масок, таблиц, сборки проекта, экспорта PNG и сверки — в `docs/statistics.md`:
+  - `python -m dpo_sputnik.park_statistics --parks NYC-Data/data/parks.gpkg --spring-mask runs/nyc/vegetation_spring.tif --summer-mask runs/nyc/vegetation_summer.tif --min-coverage-pct 90 --output-dir runs/nyc/statistics`
+  - `qgis_process run maps/build_parks_project.py -- … OUTPUT=runs/nyc/parks.qgz`
+  - `qgis_process run native:printlayouttoimage --PROJECT_PATH=runs/nyc/parks.qgz -- LAYOUT="Парки NYC" DPI=150 GEOREFERENCE=false INCLUDE_METADATA=false OUTPUT=runs/nyc/map.png`
+- **Что получилось:**
+  - [`park_vegetation.csv`](NGHtCONTROLA/park_vegetation.csv) — 8 строк, [`season_comparison.csv`](NGHtCONTROLA/season_comparison.csv) — 4 строки, все флаги `ok`.
+  - Central Park, 2022-07-19: площадь 339,5211 га, пригодно 322,4093 га, растительность 254,3154 га — 78,88 %, покрытие 94,96 %. На общей пригодной площади 321,2093 га (94,61 %) весна 12,72 %, лето 78,83 %, изменение +66,10 п. п.
+  - Ручная сверка строки — зональная гистограмма QGIS по центрам ячеек ([`zonal_summer.csv`](NGHtCONTROLA/zonal_summer.csv)): 25 434 пикселя растительности = 254,34 га против 254,3154 га, 32 240 пригодных = 322,40 га против 322,4093 га, доля 78,89 % против 78,88 %. Разница не больше трёх пикселей и вся из граничных ячеек: гистограмма берёт ячейку целиком по центру, стадия — точную площадь пересечения.
+  - Площади парков и покрытие на обе даты и общее совпали до сотых с `qa-summary.json` из NYC-Data, где покрытие тоже считается по точному пересечению.
+  - [`map.png`](NGHtCONTROLA/map.png): две карты масок с датами, легенда трёх состояний маски и границ парков, масштаб, `scene_id` обеих сцен, порог NDVI и источники. Проект открывается в QGIS 3.44 с пятью слоями без недоступных источников; все пути относительные.
+  - `python -m pytest -q` — 25 passed (8 тестов маски и 17 статистики).
+- **Передано и ограничения:** таблицы и строка Central Park переданы Мурату для сверки с маской. Колонки следуют контракту из PR #9; пока он не влит, `docs/data-contract.md` в `main` описывает прежний вариант. `run(context)` пока пишет только таблицы: `parks.qgz` и `map.png` строятся отдельной командой, потому что требуют QGIS. QGIS 3.44 для macOS при экспорте PNG печатает `ERROR 6` о дозаписи в PNG — файл при этом записан полностью.
