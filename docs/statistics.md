@@ -24,6 +24,42 @@ python -m dpo_sputnik.park_statistics \
 
 `scene_id` и дата строки берутся из тегов `scene_id` и `acquisition_date` маски. В общем запуске они дополнительно сверяются со сценами конфигурации.
 
+## Карта QGIS
+
+Проект `parks.qgz` собирается скриптом обработки QGIS 3.44, а PNG выгружается из его макета:
+
+```bash
+QP=/Applications/QGIS.app/Contents/MacOS/qgis_process
+$QP run maps/build_parks_project.py -- \
+  PARKS=NYC-Data/data/parks.gpkg \
+  SPRING_SCENE=NYC-Data/data/scenes/2022-03-18/scene.json \
+  SUMMER_SCENE=NYC-Data/data/scenes/2022-07-19/scene.json \
+  SPRING_MASK=runs/nyc/vegetation_spring.tif \
+  SUMMER_MASK=runs/nyc/vegetation_summer.tif \
+  OUTPUT=runs/nyc/parks.qgz
+$QP run native:printlayouttoimage --PROJECT_PATH=runs/nyc/parks.qgz -- \
+  LAYOUT="Парки NYC" DPI=150 GEOREFERENCE=false INCLUDE_METADATA=false OUTPUT=runs/nyc/map.png
+```
+
+На Linux и Windows `qgis_process` лежит в каталоге `bin` установки QGIS.
+
+- Проект хранит относительные пути: маски рядом с проектом, границы и RGB — в `NYC-Data/data`. Каталоги `runs/` и `NYC-Data/` можно перенести вместе.
+- Слои: границы парков, а для каждой даты — маска и RGB. NoData `255` рисуется отдельным серым классом, поэтому пропуски не сливаются с фоном. Темы карты: «Весна: маска», «Лето: маска», «Весна: RGB», «Лето: RGB».
+- Макет «Парки NYC» (A4): две карты масок, легенда трёх состояний маски и границ парков, масштаб в км, даты и `scene_id`, порог NDVI из тегов маски и источники данных.
+- Скрипт останавливается, если теги маски (`scene_id`, `acquisition_date`) не совпадают со `scene.json` или CRS маски и RGB отличается от CRS парков.
+- QGIS 3.44 для macOS при экспорте пишет `ERROR 6: The PNG driver does not support update access to existing datasets`: после записи он пытается дописать в PNG сведения через GDAL. PNG при этом записан полностью (`Successfully exported layout`).
+
+## Сверка строки по маске
+
+Независимая проверка — зональная гистограмма QGIS по центрам ячеек:
+
+```bash
+$QP run native:zonalhistogram -- INPUT_RASTER=runs/nyc/vegetation_summer.tif RASTER_BAND=1 \
+  "INPUT_VECTOR=NYC-Data/data/parks.gpkg|layername=parks" COLUMN_PREFIX=px_ OUTPUT=runs/nyc/zonal_summer.csv
+```
+
+Число пикселей класса × 100 м² отличается от площади в `park_vegetation.csv` только на граничных ячейках: гистограмма учитывает ячейку целиком по её центру, а стадия — точную площадь пересечения.
+
 ## Остановка на ошибке контракта
 
 Стадия останавливается с кодом 2 и сообщением `statistics stage stopped: …`, таблицы при этом не записываются и не заменяются. Проверяются:
