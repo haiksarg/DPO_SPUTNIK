@@ -1,4 +1,4 @@
-"""Park areas, vegetation shares and the seasonal comparison from two masks.
+"""Park areas, vegetation shares and the spring-summer comparison from two masks.
 
 Boundary cells contribute the area of their intersection with the park polygon.
 Mask codes follow the data contract: 1 vegetation, 0 observed background,
@@ -36,19 +36,18 @@ PARK_COLUMNS = (
 )
 SEASON_COLUMNS = (
     "park_id",
+    "spring_date",
     "summer_date",
-    "autumn_date",
     "common_valid_area_ha",
     "common_coverage_pct",
+    "spring_vegetation_pct",
     "summer_vegetation_pct",
-    "autumn_vegetation_pct",
     "change_pp",
     "quality_flag",
 )
 PARK_TABLE = "park_vegetation.csv"
 SEASON_TABLE = "season_comparison.csv"
 PARKS_LAYER = "parks"
-CRS_EPSG = 32637
 NO_DATA = 255
 MASK_CODES = (0, 1, NO_DATA)
 SQUARE_METRES_PER_HA = 10_000
@@ -56,6 +55,11 @@ SQUARE_METRES_PER_HA = 10_000
 ENVELOPE_BYTES = {0: 0, 1: 32, 2: 48, 3: 48, 4: 64}
 # Tolerance for the cell areas of a park adding up to its polygon area.
 AREA_TOLERANCE_M2 = 1e-6
+
+
+def is_utm_epsg(epsg: int | None) -> bool:
+    """WGS 84 / UTM zone: EPSG 32601-32660 (north) or 32701-32760 (south)."""
+    return epsg is not None and (32601 <= epsg <= 32660 or 32701 <= epsg <= 32760)
 
 
 class ContractError(ValueError):
@@ -67,6 +71,7 @@ class Park:
     park_id: str
     park_name: str
     geometry: shapely.Geometry
+    epsg: int
 
 
 @dataclass(frozen=True)
@@ -123,9 +128,11 @@ def read_parks(path: Path) -> list[Park]:
             ).fetchall()
     except sqlite3.Error as error:
         raise ContractError(f"{path}: unreadable GeoPackage ({error})") from error
-    if geometry_type.upper() not in {"POLYGON", "MULTIPOLYGON"} or srs_id != CRS_EPSG:
+    if geometry_type.upper() not in {"POLYGON", "MULTIPOLYGON"} or not is_utm_epsg(
+        srs_id
+    ):
         raise ContractError(
-            f"{path}: expected a Polygon or MultiPolygon layer in EPSG:{CRS_EPSG}, "
+            f"{path}: expected a Polygon or MultiPolygon layer in a WGS 84 / UTM CRS, "
             f"got {geometry_type} in srs_id {srs_id}"
         )
     parks = []
@@ -142,7 +149,7 @@ def read_parks(path: Path) -> list[Park]:
             raise ContractError(
                 f"{path}: park {park_id} has invalid geometry ({reason})"
             )
-        parks.append(Park(park_id, park_name, geometry))
+        parks.append(Park(park_id, park_name, geometry, srs_id))
     ids = [park.park_id for park in parks]
     if not parks or len(set(ids)) != len(ids):
         raise ContractError(f"{path}: expected parks with unique park_id")
@@ -158,8 +165,10 @@ def read_mask(path: Path) -> Mask:
             raise ContractError(
                 f"{path}: expected NoData {NO_DATA}, got {dataset.nodata}"
             )
-        if dataset.crs is None or dataset.crs.to_epsg() != CRS_EPSG:
-            raise ContractError(f"{path}: expected EPSG:{CRS_EPSG}, got {dataset.crs}")
+        if dataset.crs is None or not is_utm_epsg(dataset.crs.to_epsg()):
+            raise ContractError(
+                f"{path}: expected a WGS 84 / UTM CRS, got {dataset.crs}"
+            )
         transform = dataset.transform
         if transform.b != 0 or transform.d != 0 or transform.a <= 0 or transform.e >= 0:
             raise ContractError(f"{path}: expected a north-up grid without rotation")
@@ -230,35 +239,41 @@ def _flag(coverage: float | None, min_coverage_pct: float) -> str:
     return "ok" if coverage >= min_coverage_pct else "low_coverage"
 
 
-def _check_pair(summer: Mask, autumn: Mask) -> None:
-    if (summer.values.shape, summer.transform, summer.crs) != (
-        autumn.values.shape,
-        autumn.transform,
-        autumn.crs,
+def _check_pair(spring: Mask, summer: Mask) -> None:
+    if (spring.values.shape, spring.transform, spring.crs) != (
+        summer.values.shape,
+        summer.transform,
+        summer.crs,
     ):
         raise ContractError(
-            f"{autumn.path}: grid does not match {summer.path} "
+            f"{summer.path}: grid does not match {spring.path} "
             "(size, transform or CRS differ)"
         )
-    if summer.date >= autumn.date:
+    if spring.date >= summer.date:
         raise ContractError(
-            f"expected the summer date before the autumn date, "
-            f"got {summer.date} and {autumn.date}"
+            f"expected the spring date before the summer date, "
+            f"got {spring.date} and {summer.date}"
         )
 
 
 def compute_tables(
-    parks: list[Park], summer: Mask, autumn: Mask, min_coverage_pct: float
+    parks: list[Park], spring: Mask, summer: Mask, min_coverage_pct: float
 ) -> tuple[list[dict], list[dict]]:
     """Rows of park_vegetation.csv and season_comparison.csv."""
     if not 0 <= min_coverage_pct <= 100:
         raise ContractError("min_coverage_pct must be between 0 and 100")
-    _check_pair(summer, autumn)
+    _check_pair(spring, summer)
+    epsg = spring.crs.to_epsg()
+    for park in parks:
+        if park.epsg != epsg:
+            raise ContractError(
+                f"park {park.park_id} is in EPSG:{park.epsg}, the masks in EPSG:{epsg}"
+            )
     park_rows, season_rows = [], []
     for park in sorted(parks, key=lambda item: item.park_id):
-        cells = park_cells(park.geometry, summer)
+        cells = park_cells(park.geometry, spring)
         park_area = park.geometry.area
-        masks = (summer, autumn)
+        masks = (spring, summer)
         codes = [mask.values[cells.rows, cells.cols] for mask in masks]
         for mask, code in zip(masks, codes, strict=True):
             valid = cells.area_m2[code != NO_DATA].sum()
@@ -281,21 +296,21 @@ def compute_tables(
         # Both seasonal shares use only the cells observed on both dates.
         common = (codes[0] != NO_DATA) & (codes[1] != NO_DATA)
         common_area = cells.area_m2[common].sum()
-        summer_pct, autumn_pct = (
+        spring_pct, summer_pct = (
             _pct(cells.area_m2[common & (code == 1)].sum(), common_area)
             for code in codes
         )
-        change = None if summer_pct is None else autumn_pct - summer_pct
+        change = None if spring_pct is None else summer_pct - spring_pct
         common_coverage = _pct(common_area, park_area)
         season_rows.append(
             {
                 "park_id": park.park_id,
+                "spring_date": spring.date.isoformat(),
                 "summer_date": summer.date.isoformat(),
-                "autumn_date": autumn.date.isoformat(),
                 "common_valid_area_ha": _ha(common_area),
                 "common_coverage_pct": _fmt(common_coverage),
+                "spring_vegetation_pct": _fmt(spring_pct),
                 "summer_vegetation_pct": _fmt(summer_pct),
-                "autumn_vegetation_pct": _fmt(autumn_pct),
                 "change_pp": _fmt(change),
                 "quality_flag": _flag(common_coverage, min_coverage_pct),
             }
@@ -324,22 +339,22 @@ def write_tables(park_rows: list[dict], season_rows: list[dict], output: Path) -
 
 def build_statistics(
     parks_path: Path,
+    spring_mask: Path,
     summer_mask: Path,
-    autumn_mask: Path,
     min_coverage_pct: float,
     output: Path,
 ) -> tuple[list[dict], list[dict]]:
     parks = read_parks(parks_path)
-    summer, autumn = read_mask(summer_mask), read_mask(autumn_mask)
-    park_rows, season_rows = compute_tables(parks, summer, autumn, min_coverage_pct)
+    spring, summer = read_mask(spring_mask), read_mask(summer_mask)
+    park_rows, season_rows = compute_tables(parks, spring, summer, min_coverage_pct)
     write_tables(park_rows, season_rows, output)
     return park_rows, season_rows
 
 
 def run(context) -> None:
     """Statistics stage of the project run: tables from the two run masks."""
-    summer, autumn = (read_mask(path) for path in context.masks)
-    for scene, mask in zip(context.scenes, (summer, autumn), strict=True):
+    spring, summer = (read_mask(path) for path in context.masks)
+    for scene, mask in zip(context.scenes, (spring, summer), strict=True):
         if (scene.scene_id, scene.date) != (mask.scene_id, mask.date):
             raise ContractError(
                 f"{mask.path}: tags {mask.scene_id} {mask.date} do not match "
@@ -347,7 +362,7 @@ def run(context) -> None:
             )
     parks = read_parks(context.config.parks)
     park_rows, season_rows = compute_tables(
-        parks, summer, autumn, context.config.min_coverage_pct
+        parks, spring, summer, context.config.min_coverage_pct
     )
     write_tables(park_rows, season_rows, context.output)
 
@@ -358,16 +373,16 @@ def main(argv: list[str] | None = None) -> None:
         description="Park vegetation tables from two masks and a parks GeoPackage",
     )
     parser.add_argument("--parks", type=Path, required=True)
+    parser.add_argument("--spring-mask", type=Path, required=True)
     parser.add_argument("--summer-mask", type=Path, required=True)
-    parser.add_argument("--autumn-mask", type=Path, required=True)
     parser.add_argument("--min-coverage-pct", type=float, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
         build_statistics(
             args.parks,
+            args.spring_mask,
             args.summer_mask,
-            args.autumn_mask,
             args.min_coverage_pct,
             args.output_dir,
         )
