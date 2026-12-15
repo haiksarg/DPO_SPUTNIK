@@ -1,21 +1,21 @@
 """Control inputs with hand-computed areas for the statistics stage.
 
-Grid: 5 x 4 cells of 10 m in EPSG:32618 (WGS 84 / UTM 18N), upper-left corner (557000, 5234000).
+Grid: 5 x 4 cells of 10 m in EPSG:32637, upper-left corner (557000, 5234000).
 Cell (row r, col c) spans x 557000 + 10c ... +10, y 5234000 - 10(r + 1) ... +10.
 
 Park "A" is x 557000..557025, y 5233980..5234000: 500 m2 = 0.05 ha. Columns 0 and 1
 of rows 0-1 are whole cells (100 m2), column 2 is cut by the boundary (50 m2).
 
-    spring rows 0-1, cols 0-2   summer rows 0-1, cols 0-2
+    summer rows 0-1, cols 0-2   autumn rows 0-1, cols 0-2
         1    1    0                 0  255    1
         0  255    1                 1    1    1
 
-Spring: valid 100+100+50 + 100+50 = 400 m2, vegetation 100+100 + 50 = 250 m2,
+Summer: valid 100+100+50 + 100+50 = 400 m2, vegetation 100+100 + 50 = 250 m2,
 62.50 % of the valid area, coverage 400/500 = 80.00 %.
-Summer: valid 100+50 + 100+100+50 = 400 m2, vegetation 50 + 250 = 300 m2, 75.00 %.
+Autumn: valid 100+50 + 100+100+50 = 400 m2, vegetation 50 + 250 = 300 m2, 75.00 %.
 Cells valid on both dates: (0,0), (0,2), (1,0), (1,2) = 100+50+100+50 = 300 m2,
-coverage 60.00 %. Spring vegetation there 100+50 = 150 m2 -> 50.00 %, summer
-50+100+50 = 200 m2 -> 66.67 %, change (summer minus spring) +16.67 percentage points.
+coverage 60.00 %. Summer vegetation there 100+50 = 150 m2 -> 50.00 %, autumn
+50+100+50 = 200 m2 -> 66.67 %, change +16.67 percentage points.
 
 Park "B" is x 557030..557050, y 5233970..5233990 (400 m2): all its cells are
 NoData on both dates, so its shares stay empty.
@@ -45,13 +45,13 @@ from dpo_sputnik.park_statistics import (
 TRANSFORM = from_origin(557000, 5234000, 10, 10)
 PARK_A = shapely.box(557000, 5233980, 557025, 5234000)
 PARK_B = shapely.box(557030, 5233970, 557050, 5233990)
-SPRING = [
+SUMMER = [
     [1, 1, 0, 0, 0],
     [0, 255, 1, 255, 255],
     [0, 0, 0, 255, 255],
     [0, 0, 0, 0, 0],
 ]
-SUMMER = [
+AUTUMN = [
     [0, 255, 1, 0, 0],
     [1, 1, 1, 255, 255],
     [0, 0, 0, 255, 255],
@@ -59,7 +59,7 @@ SUMMER = [
 ]
 
 
-def write_gpkg(path, parks, srs_id=32618, geometry_type="POLYGON"):
+def write_gpkg(path, parks, srs_id=32637, geometry_type="POLYGON"):
     """Write a minimal GeoPackage layer 'parks' without GDAL."""
     wkt = CRS.from_epsg(srs_id).to_wkt()
     with closing(sqlite3.connect(path)) as db:
@@ -124,7 +124,7 @@ def write_mask(path, values, scene_id, acquisition_date, **changes):
         "height": 4,
         "count": 1,
         "dtype": "uint8",
-        "crs": "EPSG:32618",
+        "crs": "EPSG:32637",
         "transform": TRANSFORM,
         "nodata": 255,
     }
@@ -138,11 +138,11 @@ def write_mask(path, values, scene_id, acquisition_date, **changes):
 def inputs(tmp_path):
     parks = tmp_path / "parks.gpkg"
     write_gpkg(parks, [("A", "Park A", PARK_A), ("B", "Park B", PARK_B)])
-    spring = tmp_path / "spring.tif"
     summer = tmp_path / "summer.tif"
-    write_mask(spring, SPRING, "SPRING_SCENE", "2022-03-18")
-    write_mask(summer, SUMMER, "SUMMER_SCENE", "2022-07-19")
-    return {"parks": parks, "spring": spring, "summer": summer}
+    autumn = tmp_path / "autumn.tif"
+    write_mask(summer, SUMMER, "SUMMER_SCENE", "2026-08-24")
+    write_mask(autumn, AUTUMN, "AUTUMN_SCENE", "2026-10-11")
+    return {"parks": parks, "summer": summer, "autumn": autumn}
 
 
 def run_cli(inputs, output, min_coverage="90"):
@@ -150,10 +150,10 @@ def run_cli(inputs, output, min_coverage="90"):
         [
             "--parks",
             str(inputs["parks"]),
-            "--spring-mask",
-            str(inputs["spring"]),
             "--summer-mask",
             str(inputs["summer"]),
+            "--autumn-mask",
+            str(inputs["autumn"]),
             "--min-coverage-pct",
             min_coverage,
             "--output-dir",
@@ -169,7 +169,7 @@ def read_table(path):
 
 
 def test_boundary_cell_counts_only_its_part_inside_the_park(inputs):
-    cells = park_cells(PARK_A, read_mask(inputs["spring"]))
+    cells = park_cells(PARK_A, read_mask(inputs["summer"]))
 
     areas = {
         (int(r), int(c)): float(a)
@@ -190,7 +190,7 @@ def test_polygon_with_hole_keeps_exact_area(inputs):
     hole = shapely.box(557012, 5233965, 557018, 5233975)
     park = shapely.Polygon(ring.exterior, [hole.exterior])
 
-    cells = park_cells(park, read_mask(inputs["spring"]))
+    cells = park_cells(park, read_mask(inputs["summer"]))
 
     assert cells.area_m2.sum() == pytest.approx(600 - 60)
     assert cells.area_m2.min() == pytest.approx(70)
@@ -206,8 +206,8 @@ def test_tables_match_the_hand_computed_areas(inputs, tmp_path):
         {
             "park_id": "A",
             "park_name": "Park A",
-            "date": "2022-03-18",
-            "scene_id": "SPRING_SCENE",
+            "date": "2026-08-24",
+            "scene_id": "SUMMER_SCENE",
             "park_area_ha": "0.0500",
             "valid_area_ha": "0.0400",
             "vegetation_area_ha": "0.0250",
@@ -218,8 +218,8 @@ def test_tables_match_the_hand_computed_areas(inputs, tmp_path):
         {
             "park_id": "A",
             "park_name": "Park A",
-            "date": "2022-07-19",
-            "scene_id": "SUMMER_SCENE",
+            "date": "2026-10-11",
+            "scene_id": "AUTUMN_SCENE",
             "park_area_ha": "0.0500",
             "valid_area_ha": "0.0400",
             "vegetation_area_ha": "0.0300",
@@ -230,8 +230,8 @@ def test_tables_match_the_hand_computed_areas(inputs, tmp_path):
         {
             "park_id": "B",
             "park_name": "Park B",
-            "date": "2022-03-18",
-            "scene_id": "SPRING_SCENE",
+            "date": "2026-08-24",
+            "scene_id": "SUMMER_SCENE",
             "park_area_ha": "0.0400",
             "valid_area_ha": "0.0000",
             "vegetation_area_ha": "0.0000",
@@ -242,8 +242,8 @@ def test_tables_match_the_hand_computed_areas(inputs, tmp_path):
         {
             "park_id": "B",
             "park_name": "Park B",
-            "date": "2022-07-19",
-            "scene_id": "SUMMER_SCENE",
+            "date": "2026-10-11",
+            "scene_id": "AUTUMN_SCENE",
             "park_area_ha": "0.0400",
             "valid_area_ha": "0.0000",
             "vegetation_area_ha": "0.0000",
@@ -258,23 +258,23 @@ def test_tables_match_the_hand_computed_areas(inputs, tmp_path):
     assert rows == [
         {
             "park_id": "A",
-            "spring_date": "2022-03-18",
-            "summer_date": "2022-07-19",
+            "summer_date": "2026-08-24",
+            "autumn_date": "2026-10-11",
             "common_valid_area_ha": "0.0300",
             "common_coverage_pct": "60.00",
-            "spring_vegetation_pct": "50.00",
-            "summer_vegetation_pct": "66.67",
+            "summer_vegetation_pct": "50.00",
+            "autumn_vegetation_pct": "66.67",
             "change_pp": "16.67",
             "quality_flag": "low_coverage",
         },
         {
             "park_id": "B",
-            "spring_date": "2022-03-18",
-            "summer_date": "2022-07-19",
+            "summer_date": "2026-08-24",
+            "autumn_date": "2026-10-11",
             "common_valid_area_ha": "0.0000",
             "common_coverage_pct": "0.00",
-            "spring_vegetation_pct": "",
             "summer_vegetation_pct": "",
+            "autumn_vegetation_pct": "",
             "change_pp": "",
             "quality_flag": "no_coverage",
         },
@@ -282,8 +282,8 @@ def test_tables_match_the_hand_computed_areas(inputs, tmp_path):
 
 
 def test_full_coverage_is_flagged_ok(inputs, tmp_path):
-    write_mask(inputs["spring"], np.zeros((4, 5)), "SPRING_SCENE", "2022-03-18")
-    write_mask(inputs["summer"], np.ones((4, 5)), "SUMMER_SCENE", "2022-07-19")
+    write_mask(inputs["summer"], np.zeros((4, 5)), "SUMMER_SCENE", "2026-08-24")
+    write_mask(inputs["autumn"], np.ones((4, 5)), "AUTUMN_SCENE", "2026-10-11")
     output = tmp_path / "statistics"
     run_cli(inputs, output)
 
@@ -303,38 +303,30 @@ def test_tables_are_reproducible(inputs, tmp_path):
 
 def break_input(inputs, tmp_path, failure):
     if failure == "grid":
-        with rasterio.open(inputs["summer"], "r+") as dataset:
+        with rasterio.open(inputs["autumn"], "r+") as dataset:
             dataset.transform = from_origin(557010, 5234000, 10, 10)
         return "grid does not match"
     if failure == "mask-code":
-        values = np.array(SPRING)
+        values = np.array(SUMMER)
         values[3, 4] = 7
-        write_mask(inputs["spring"], values, "SPRING_SCENE", "2022-03-18")
+        write_mask(inputs["summer"], values, "SUMMER_SCENE", "2026-08-24")
         return "found 7"
     if failure == "mask-crs":
         write_mask(
-            inputs["spring"], SPRING, "SPRING_SCENE", "2022-03-18", crs="EPSG:3857"
+            inputs["summer"], SUMMER, "SUMMER_SCENE", "2026-08-24", crs="EPSG:32638"
         )
-        return "expected a WGS 84 / UTM CRS"
-    if failure == "zone-mismatch":
-        write_mask(
-            inputs["spring"], SPRING, "SPRING_SCENE", "2022-03-18", crs="EPSG:32617"
-        )
-        write_mask(
-            inputs["summer"], SUMMER, "SUMMER_SCENE", "2022-07-19", crs="EPSG:32617"
-        )
-        return "park A is in EPSG:32618, the masks in EPSG:32617"
+        return "expected EPSG:32637"
     if failure == "mask-tags":
-        write_mask(inputs["spring"], SPRING, "SPRING_SCENE", "18.03.2022")
+        write_mask(inputs["summer"], SUMMER, "SUMMER_SCENE", "24.08.2026")
         return "acquisition_date"
     if failure == "date-order":
-        write_mask(inputs["summer"], SUMMER, "SUMMER_SCENE", "2022-03-01")
-        return "spring date before the summer date"
+        write_mask(inputs["autumn"], AUTUMN, "AUTUMN_SCENE", "2026-08-01")
+        return "summer date before the autumn date"
     parks = []
-    srs_id = 32618
+    srs_id = 32637
     if failure == "parks-crs":
         parks, srs_id = [("A", "Park A", PARK_A)], 4326
-        expected = "WGS 84 / UTM CRS"
+        expected = "EPSG:32637"
     elif failure == "park-outside-grid":
         parks = [("A", "Park A", shapely.box(557040, 5233990, 557060, 5234000))]
         expected = "beyond the mask grid"
@@ -357,7 +349,6 @@ def break_input(inputs, tmp_path, failure):
         "grid",
         "mask-code",
         "mask-crs",
-        "zone-mismatch",
         "mask-tags",
         "date-order",
         "parks-crs",

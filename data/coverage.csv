@@ -1,0 +1,5 @@
+park_id,park_name,park_area_ha,spring_scl_pct,summer_scl_pct,common_scl_pct,spring_model_usable_pct,summer_model_usable_pct,common_model_usable_pct
+B073,Prospect Park,193.5901,99.5661,98.3470,97.9131,99.5661,98.3470,97.9131
+M010,Central Park,339.5211,99.6466,94.9689,94.6154,99.6466,94.9600,94.6066
+M058,Marcus Garvey Park,7.9535,100.0000,100.0000,100.0000,100.0000,100.0000,100.0000
+X010,Crotona Park,50.9339,97.8043,96.6996,96.6996,97.8043,96.6996,96.6996

@@ -1,0 +1,43 @@
+{
+  "item": "S2A_MSIL2A_20220719T154951_N0510_R054_T18TWL_20240705T002349",
+  "tile": "T18TWL",
+  "epsg": 32618,
+  "copernicus_cloud_cover_pct": 1.37,
+  "urls": {
+    "red": "https://storage.googleapis.com/gcp-public-data-sentinel-2/L2/tiles/18/T/WL/S2A_MSIL2A_20220719T154951_N0510_R054_T18TWL_20240705T002349.SAFE/GRANULE/L2A_T18TWL_A036945_20220719T155204/IMG_DATA/R10m/T18TWL_20220719T154951_B04_10m.jp2",
+    "nir": "https://storage.googleapis.com/gcp-public-data-sentinel-2/L2/tiles/18/T/WL/S2A_MSIL2A_20220719T154951_N0510_R054_T18TWL_20240705T002349.SAFE/GRANULE/L2A_T18TWL_A036945_20220719T155204/IMG_DATA/R10m/T18TWL_20220719T154951_B08_10m.jp2",
+    "scl": "https://storage.googleapis.com/gcp-public-data-sentinel-2/L2/tiles/18/T/WL/S2A_MSIL2A_20220719T154951_N0510_R054_T18TWL_20240705T002349.SAFE/GRANULE/L2A_T18TWL_A036945_20220719T155204/IMG_DATA/R20m/T18TWL_20220719T154951_SCL_20m.jp2",
+    "rgb": "https://storage.googleapis.com/gcp-public-data-sentinel-2/L2/tiles/18/T/WL/S2A_MSIL2A_20220719T154951_N0510_R054_T18TWL_20240705T002349.SAFE/GRANULE/L2A_T18TWL_A036945_20220719T155204/IMG_DATA/R10m/T18TWL_20220719T154951_TCI_10m.jp2",
+    "product_metadata": "https://storage.googleapis.com/gcp-public-data-sentinel-2/L2/tiles/18/T/WL/S2A_MSIL2A_20220719T154951_N0510_R054_T18TWL_20240705T002349.SAFE/MTD_MSIL2A.xml"
+  },
+  "boa_quantification": 10000.0,
+  "boa_offset": {
+    "0": -1000.0,
+    "1": -1000.0,
+    "2": -1000.0,
+    "3": -1000.0,
+    "4": -1000.0,
+    "5": -1000.0,
+    "6": -1000.0,
+    "7": -1000.0,
+    "8": -1000.0,
+    "9": -1000.0,
+    "10": -1000.0,
+    "11": -1000.0,
+    "12": -1000.0
+  },
+  "scl_valid_classes": [
+    4,
+    5,
+    6
+  ],
+  "files_sha256": {
+    "MTD_MSIL2A.xml": "e76dec4f1a5e778c52754d8387250f773758e1fc45962c5fa0a42256315131df",
+    "nir.tif": "536a059d512b866c7df16307a394011032191a55d8872f35dbcab7175fdfd8ee",
+    "red.tif": "4f161fb40ca063527d00506647abd5c8b1144075d61dccd510591a6c6acb61c1",
+    "rgb.tif": "8ec6e5328daf83c6e355a48e300214315cb887001930697111a8b2d32ba1803c",
+    "scene.json": "8658172a28fbe1658de7522fcf3075a2b28d920054156f6272d004ee2d83df38",
+    "scl.tif": "40e33f5dba2c27bc56755213bc630845b8caf9aa068643cc41da4e17da44e514",
+    "valid.tif": "98f85d1b09495766dd732d9504cde10c0b6ed258dd5a09491fa45392468e2e8a"
+  }
+}

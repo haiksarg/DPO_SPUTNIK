@@ -1,0 +1,10 @@
+{
+  "summer_scene": "../data/summer/scene.json",
+  "autumn_scene": "../data/autumn/scene.json",
+  "parks": "../data/parks.gpkg",
+  "reference": "../data/reference.gpkg",
+  "ndvi_threshold": 0.3,
+  "min_coverage_pct": 90,
+  "statistics_module": "dpo_sputnik.park_statistics",
+  "evaluation_module": "dpo_sputnik.reference_evaluation"
+}
