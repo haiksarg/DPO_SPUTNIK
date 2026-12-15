@@ -35,8 +35,16 @@ def _project_qgz(output, scenes, paths, colors):
         qgs, "layer-tree-group", {"checked": "Qt::Checked", "name": "", "expanded": "1"}
     )
     project_layers = ET.SubElement(qgs, "projectlayers")
+    properties = ET.SubElement(qgs, "properties")
+    spatial = ET.SubElement(properties, "SpatialRefSys")
+    ET.SubElement(spatial, "ProjectionsEnabled", {"type": "int"}).text = "1"
+    path_settings = ET.SubElement(properties, "Paths")
+    ET.SubElement(path_settings, "Absolute", {"type": "bool"}).text = "false"
 
     def layer(parent, source, key, name, checked, raster=True):
+        # QGIS replaces layer ids of 10 characters or fewer with new ones,
+        # which leaves the layer tree pointing at layers that do not exist.
+        key = f"dpo_sputnik_{key}"
         provider = "gdal" if raster else "ogr"
         ET.SubElement(
             parent,
