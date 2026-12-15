@@ -16,7 +16,7 @@ def scene_manifest(tmp_path):
         "width": 4,
         "height": 2,
         "count": 1,
-        "crs": "EPSG:32637",
+        "crs": "EPSG:32618",
         "transform": from_origin(557000, 5234000, 10, 10),
     }
 
@@ -33,7 +33,7 @@ def scene_manifest(tmp_path):
         json.dumps(
             {
                 "scene_id": "TEST_SCENE",
-                "date": "2026-08-24",
+                "date": "2022-03-18",
                 "red": "red.tif",
                 "nir": "nir.tif",
                 "valid": "valid.tif",
@@ -64,7 +64,7 @@ def test_cli_writes_mask_with_nodata_and_source_metadata(scene_manifest, tmp_pat
         assert mask.nodata == 255
         assert mask.dtypes == ("uint8",)
         assert mask.tags()["scene_id"] == "TEST_SCENE"
-        assert mask.tags()["acquisition_date"] == "2026-08-24"
+        assert mask.tags()["acquisition_date"] == "2022-03-18"
         assert mask.tags()["ndvi_threshold"] == "0.5"
         assert mask.read(1).tolist() == [[1, 0, 255, 255], [1, 255, 255, 255]]
 
