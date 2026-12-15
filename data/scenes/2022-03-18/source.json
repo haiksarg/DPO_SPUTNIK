@@ -1,0 +1,43 @@
+{
+  "item": "S2A_MSIL2A_20220318T154001_N0510_R011_T18TWL_20240527T041049",
+  "tile": "T18TWL",
+  "epsg": 32618,
+  "copernicus_cloud_cover_pct": 0.2,
+  "urls": {
+    "red": "https://storage.googleapis.com/gcp-public-data-sentinel-2/L2/tiles/18/T/WL/S2A_MSIL2A_20220318T154001_N0510_R011_T18TWL_20240527T041049.SAFE/GRANULE/L2A_T18TWL_A035186_20220318T154353/IMG_DATA/R10m/T18TWL_20220318T154001_B04_10m.jp2",
+    "nir": "https://storage.googleapis.com/gcp-public-data-sentinel-2/L2/tiles/18/T/WL/S2A_MSIL2A_20220318T154001_N0510_R011_T18TWL_20240527T041049.SAFE/GRANULE/L2A_T18TWL_A035186_20220318T154353/IMG_DATA/R10m/T18TWL_20220318T154001_B08_10m.jp2",
+    "scl": "https://storage.googleapis.com/gcp-public-data-sentinel-2/L2/tiles/18/T/WL/S2A_MSIL2A_20220318T154001_N0510_R011_T18TWL_20240527T041049.SAFE/GRANULE/L2A_T18TWL_A035186_20220318T154353/IMG_DATA/R20m/T18TWL_20220318T154001_SCL_20m.jp2",
+    "rgb": "https://storage.googleapis.com/gcp-public-data-sentinel-2/L2/tiles/18/T/WL/S2A_MSIL2A_20220318T154001_N0510_R011_T18TWL_20240527T041049.SAFE/GRANULE/L2A_T18TWL_A035186_20220318T154353/IMG_DATA/R10m/T18TWL_20220318T154001_TCI_10m.jp2",
+    "product_metadata": "https://storage.googleapis.com/gcp-public-data-sentinel-2/L2/tiles/18/T/WL/S2A_MSIL2A_20220318T154001_N0510_R011_T18TWL_20240527T041049.SAFE/MTD_MSIL2A.xml"
+  },
+  "boa_quantification": 10000.0,
+  "boa_offset": {
+    "0": -1000.0,
+    "1": -1000.0,
+    "2": -1000.0,
+    "3": -1000.0,
+    "4": -1000.0,
+    "5": -1000.0,
+    "6": -1000.0,
+    "7": -1000.0,
+    "8": -1000.0,
+    "9": -1000.0,
+    "10": -1000.0,
+    "11": -1000.0,
+    "12": -1000.0
+  },
+  "scl_valid_classes": [
+    4,
+    5,
+    6
+  ],
+  "files_sha256": {
+    "MTD_MSIL2A.xml": "4edf7f722bc66c9ada95bc2bd8b13d63feb9f2e57ab3efada306548a3bbb86c4",
+    "nir.tif": "59eff2951648f629a1c7d58af486854e8dc52a5d5337eccae96c146ba60c67fa",
+    "red.tif": "abc096071238941cd3cef563eb5ab13291aebffd8454ea08f7cef63cac0f2d53",
+    "rgb.tif": "d48a5a42689a7d12cac4696e1cb49d0a515b95f93123fa1d4ae8c9c026c134a8",
+    "scene.json": "24c1f3ce856577e53e500a5657151ee2dc595ddde48d2746bb511438687295b3",
+    "scl.tif": "2e391f162bba5e68020a62212b910037e0beb39dc9d02513b17ba00c4aed00f7",
+    "valid.tif": "2a513e4516de6e8660ae9b6aac36abd877e33a8e31393c4ff83cbb3551588227"
+  }
+}
