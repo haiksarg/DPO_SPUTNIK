@@ -22,7 +22,9 @@ def main(argv: list[str] | None = None) -> None:
     run = commands.add_parser("run", help="Run the analysis for both dates")
     run.add_argument("--config", type=Path, required=True)
     run.add_argument("--run-dir", type=Path, required=True, help="A new run directory")
-    fetch = commands.add_parser("fetch-inputs", help="Download and verify public inputs")
+    fetch = commands.add_parser(
+        "fetch-inputs", help="Download and verify public inputs"
+    )
     fetch.add_argument("--manifest", type=Path, required=True)
     fetch.add_argument("--destination", type=Path, required=True)
     compare = commands.add_parser(
