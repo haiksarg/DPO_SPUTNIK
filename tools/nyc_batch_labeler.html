@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Проверка разметки парков Нью-Йорка</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:light;--text:#162c25;--muted:#50645b;--green:#146247;--green-dark:#104934;--page:#eff3ef;--border:#cbd7ce;--warn:#7b4316;--yellow:#ffe24a;font-family:Inter,system-ui,-apple-system,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--text);font-size:15px}
+header,main{max-width:1450px;margin:auto;padding:16px clamp(14px,3vw,40px)}
+header{display:flex;align-items:end;justify-content:space-between;gap:14px;flex-wrap:wrap;padding-top:24px;padding-bottom:7px}
+h1{font-size:clamp(24px,3vw,36px);letter-spacing:-.043em;font-weight:720;margin:0}
+p{margin:6px 0;line-height:1.55}
+small,.secondary{color:var(--muted)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button,select,input{font:inherit}
+button,select,.file{border:1px solid var(--border);border-radius:8px;padding:8px 11px;background:white;color:var(--text)}
+button,.file{cursor:pointer}
+button:disabled,select:disabled{opacity:.5;cursor:default}
+.primary{background:var(--green);border-color:var(--green);color:white;font-weight:600}
+.primary:hover:not(:disabled){background:var(--green-dark)}
+button:focus-visible,select:focus-visible,input:focus-visible,.file:focus-within{outline:2px solid #247a92;outline-offset:3px}
+.file{display:inline-flex}
+.file input{position:absolute;width:1px;height:1px;opacity:0}
+.toolbar,.summary{padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:white;margin:10px 0}
+.toolbar{display:flex;justify-content:space-between;align-items:center;gap:9px;flex-wrap:wrap}
+.mode button[aria-pressed=true]{background:#e2eee6;color:#184d35;border-color:#94baa2;font-weight:650}
+.check{display:inline-flex;align-items:center;gap:6px;padding:3px 4px;cursor:pointer}
+input[type=checkbox]{accent-color:var(--green);width:17px;height:17px}
+#counts{font-weight:680}
+#readiness{display:flex;gap:7px 17px;flex-wrap:wrap;margin-top:3px;color:var(--muted)}
+#readiness .complete{color:var(--green-dark)}
+#readiness .short{color:var(--warn)}
+#feedback{color:var(--warn);min-height:0}
+#feedback:empty{display:none}
+#batch{padding:5px 0 11px;justify-content:space-between}
+#batch .row{gap:7px}
+#range{font-variant-numeric:tabular-nums}
+#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+article{background:white;border:1px solid var(--border);border-radius:12px;overflow:hidden;padding:10px;display:grid;gap:7px;align-content:start}
+article[data-reviewed=true]{border-color:#9bbdab}
+article[data-picked=true]{outline:2px solid #84ad9a;outline-offset:-2px}
+.card-title{display:flex;justify-content:space-between;align-items:baseline;gap:5px;flex-wrap:wrap}
+.card-title strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.photo{position:relative;background:#35463c;overflow:hidden;border-radius:8px;aspect-ratio:1.42;display:grid;place-items:center;padding:0;border:0;width:100%;cursor:zoom-in}
+.photo .chip{position:relative;height:100%;aspect-ratio:1}
+.chip img{display:block;width:100%;height:100%;image-rendering:pixelated}
+.outline{position:absolute;outline:2px solid var(--yellow);box-shadow:0 0 0 3px #382f13;pointer-events:none}
+.proposal{min-height:26px;color:var(--muted);font-size:.89rem}
+.proposal b{color:var(--text)}
+.proposal .check{padding:0}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.actions button{font-size:.92rem;padding:6px 5px}
+.actions button[aria-pressed=true]{background:#e1efe5;border-color:#84b198;color:#16492f;font-weight:650}
+.status{font-size:.88rem;color:var(--muted);min-height:1.3em}
+.light{font-size:.86rem;padding:4px 5px;width:100%}
+.foot{margin-top:14px}
+dialog{background:white;color:var(--text);border:1px solid var(--border);border-radius:14px;width:min(560px,calc(100vw - 28px));padding:14px}
+dialog::backdrop{background:#0e251bd0}
+#large-photo .photo{aspect-ratio:1;height:min(62vh,460px);cursor:default}
+#large-photo{margin:8px 0}
+#large-title{font-size:1.12rem;margin:0}
+[hidden]{display:none!important}
+@media(min-width:1200px){#cards{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:500px){#cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}article{padding:6px}.card-title strong{white-space:normal}.actions{grid-template-columns:1fr}.photo{aspect-ratio:1}.row{gap:5px}.toolbar{padding:8px}}
+</style>
+</head>
+<body>
+<header>
+<div>
+<h1>Проверка разметки</h1>
+<p class="secondary">Парки Нью-Йорка · весна и лето 2022</p>
+</div>
+<div class="row">
+<label class="file">Открыть ответы JSON<input id="restore" type="file" accept=".json,application/json"></label>
+<button id="export" class="primary" disabled>Скачать ответы JSON</button>
+</div>
+</header>
+<main>
+<p>Оценивай зелёную растительность внутри жёлтого контура 10 × 10 м. Для пакетного подтверждения просмотри кадры и отметь подходящие подсказки.</p>
+<div class="summary" aria-label="Прогресс разметки">
+<div id="counts" aria-live="polite"></div>
+<div id="readiness"></div>
+</div>
+<div class="toolbar">
+<div class="row mode" aria-label="Часть выборки">
+<button id="core" aria-pressed="true">Стартовый набор</button>
+<button id="reserve" aria-pressed="false">Резерв</button>
+</div>
+<div class="row">
+<select id="date" aria-label="Дата сцены"><option value="">Обе даты</option></select>
+<select id="park" aria-label="Парк"><option value="">Все парки</option></select>
+<label class="check" title="Оставляет на странице только ячейки без ответа"><input id="pending" type="checkbox">Без ответа</label>
+<label class="check"><input id="hints" type="checkbox" checked>Подсказки RGB</label>
+</div>
+</div>
+<p id="feedback" role="status"></p>
+<div id="batch" class="row">
+<div class="row">
+<button id="pick-page">Отметить подсказки страницы</button>
+<button id="confirm" class="primary" disabled>Подтвердить отмеченные</button>
+</div>
+<div class="row">
+<button id="prev" aria-label="Предыдущая страница">←</button>
+<span id="range"></span>
+<button id="next" aria-label="Следующая страница">→</button>
+</div>
+</div>
+<section id="cards" aria-label="Ячейки для проверки"></section>
+<p class="foot secondary">Ортофото весны © NYC OTI, CC BY 4.0, обрезка и перепроецирование. Ортофото лета USDA NAIP.</p>
+</main>
+<dialog id="zoom-dialog" aria-labelledby="large-title">
+<div class="row"><h2 id="large-title"></h2><button id="close-zoom">Закрыть</button></div>
+<div id="large-photo"></div>
+<div id="large-actions" class="actions"></div>
+</dialog>
+<script id="data" type="application/json"><!-- NYC_DATA --></script>
+<script>
+"use strict";
+const data = JSON.parse(document.getElementById("data").textContent);
+const $ = id => document.getElementById(id);
+const identity = row => JSON.stringify([row.point_id,row.date]);
+const byKey = new Map(data.samples.map(row => [identity(row),row]));
+const choices = {
+  yes:{status:"accepted",label:1,text:"Да · ≥ 50%",result:"Растительность"},
+  no:{status:"accepted",label:0,text:"Нет · < 50%",result:"Фон"},
+  uncertain:{status:"uncertain",label:null,text:"Спорно",result:"Спорно"},
+  unobservable:{status:"unobservable",label:null,text:"Не видно",result:"Не видно"}
+};
+const lightText = {unknown:"Свет не определён",sunlit:"На свету",shadow:"В тени"};
+const days = [...new Set(data.samples.map(row => row.date))].sort();
+const parks = new Map(data.samples.map(row => [row.park_id,row.park_name]));
+const pageSize = 12;
+const prefix = "nyc-ref-v1:"+data.manifest_sha256+":";
+const answers = new Map();
+const picked = new Set();
+const draftLight = new Map();
+let displayed = [];
+let mode = "core";
+let page = 0;
+let storage = true;
+
+function validate(row) {
+  const item = row && byKey.get(identity(row));
+  if (!item || item.park_id !== row.park_id || !Object.hasOwn(lightText,row.lighting)) {
+    throw Error("Ответы должны содержать парк и дату из открытого набора.");
+  }
+  const exact = row.status === "accepted" && (row.label === 0 || row.label === 1);
+  const excluded = ["uncertain","unobservable"].includes(row.status) && row.label === null;
+  if (!exact && !excluded) throw Error("В файле есть несовместимые метка и статус.");
+  const {point_id,park_id,date,status,label} = row;
+  return {point_id,park_id,date,status,label,lighting:item.reference_date.includes("/")?"unknown":row.lighting};
+}
+function loadAnswers() {
+  const prefixes = [prefix, ...data.previous_manifest_sha256.map(sha=>"nyc-ref-v1:"+sha+":")];
+  try {
+    for (const [id] of byKey) {
+      for (const base of prefixes) {
+        const raw = localStorage.getItem(base+id);
+        if (!raw) continue;
+        try {
+          const row = validate(JSON.parse(raw));
+          if (identity(row) === id) {answers.set(id,row);break;}
+        } catch { /* An incomplete draft is available from the exported JSON. */ }
+      }
+    }
+  } catch { storage = false; }
+}
+function persist(row) {
+  const id = identity(row);
+  answers.set(id,row);
+  picked.delete(id);
+  if (storage) {
+    try { localStorage.setItem(prefix+id,JSON.stringify(row)); }
+    catch { storage = false; }
+  }
+}
+function selectedChoice(row) {
+  return row?.status === "accepted" ? (row.label ? "yes":"no") : row?.status;
+}
+function saveChoice(item,name) {
+  const id = identity(item);
+  const {point_id,park_id,date} = item;
+  const {label,status} = choices[name];
+  const lighting = item.reference_date.includes("/") ? "unknown" :
+    (draftLight.get(id) || answers.get(id)?.lighting || "unknown");
+  persist({point_id,park_id,date,status,label,lighting});
+}
+function hintEligible(item) {
+  return $("hints").checked && item.suggestion !== null && !answers.has(identity(item));
+}
+function report() {
+  const core = data.samples.filter(row=>row.core);
+  const done = core.filter(row=>answers.has(identity(row))).length;
+  $("counts").textContent = "Старт "+done+" из "+core.length+" · всего проверено "+answers.size+" из "+data.samples.length;
+  const counts = {calibration:0,calDates:new Set(),calClasses:new Set(),evaluation:new Map(days.map(d=>[d,[0,0]]))};
+  for (const [id,row] of answers) {
+    if (row.status !== "accepted") continue;
+    if (byKey.get(id).split === "calibration") {
+      counts.calibration++; counts.calDates.add(row.date); counts.calClasses.add(row.label);
+    } else counts.evaluation.get(row.date)[row.label]++;
+  }
+  const chips = [];
+  const calibrated = counts.calDates.size === 2 && counts.calClasses.size === 2;
+  chips.push(["Настройка "+counts.calibration+" · "+(calibrated?"оба класса и даты":"нужны оба класса и даты"),calibrated]);
+  for (const [date,[zeros,ones]] of counts.evaluation) {
+    const season = date === days[0] ? "Март" : "Июль";
+    const both = zeros>0 && ones>0;
+    chips.push([season+" · контроль "+(zeros+ones)+" (фон "+zeros+", зелень "+ones+")"+
+      (both && zeros+ones<10?" · малая группа":(!both?" · нужны оба класса":"")),both && zeros+ones>=10]);
+  }
+  $("readiness").replaceChildren(...chips.map(([text,complete])=>{
+    const span=document.createElement("span");span.textContent=text;span.className=complete?"complete":"short";return span;
+  }));
+  $("export").disabled = answers.size === 0;
+  if (!storage) notice("Автосохранение недоступно. Скачай ответы JSON перед закрытием страницы.");
+}
+function notice(text) { $("feedback").textContent = text; }
+function syncBatch() {
+  const eligible = displayed.filter(hintEligible);
+  const count = eligible.filter(item=>picked.has(identity(item))).length;
+  $("pick-page").disabled = eligible.length === 0;
+  $("pick-page").textContent = eligible.length && count === eligible.length
+    ? "Снять отметки страницы" : "Отметить подсказки страницы";
+  $("confirm").disabled = count === 0;
+  $("confirm").textContent = count ? "Подтвердить отмеченные ("+count+")" : "Подтвердить отмеченные";
+}
+function option(parent,value,text) {
+  const el=document.createElement("option");el.value=value;el.textContent=text;parent.append(el);
+}
+function makePhoto(item, zoomable) {
+  const photo=document.createElement(zoomable?"button":"div");photo.className="photo";
+  if (zoomable) {
+    photo.setAttribute("aria-label","Увеличить снимок "+item.point_id);
+    photo.onclick=()=>openZoom(item);
+  }
+  const chip=document.createElement("div");chip.className="chip";
+  const img = document.createElement("img");
+  img.alt = "Ортофото для ячейки "+item.point_id;
+  img.src = data.images[item.image];
+  const [x,y,w,h]=item.target;
+  const outline=document.createElement("div");outline.className="outline";
+  const place=()=>{
+    outline.style.left=100*x/img.naturalWidth+"%";
+    outline.style.top=100*y/img.naturalHeight+"%";
+    outline.style.width=100*w/img.naturalWidth+"%";
+    outline.style.height=100*h/img.naturalHeight+"%";
+  };
+  img.addEventListener("load",place);
+  if (img.complete && img.naturalWidth) place();
+  chip.append(img,outline);photo.append(chip);
+
+  return photo;
+}
+function makeActions(item, inDialog=false) {
+  const id=identity(item);
+  const actions=document.createElement("div");actions.className="actions";
+  for (const [name,choice] of Object.entries(choices)) {
+    const button=document.createElement("button");
+    button.textContent=choice.text;
+    button.setAttribute("aria-pressed",String(name===selectedChoice(answers.get(id))));
+    button.setAttribute("aria-label",choice.result+" для "+item.point_id);
+    button.addEventListener("click",()=>{
+      saveChoice(item,name);
+      if (inDialog) $("zoom-dialog").close();
+      render();
+    });
+    actions.append(button);
+  }
+  return actions;
+}
+function openZoom(item) {
+  $("large-title").textContent=item.park_name+" · "+item.date;
+  $("large-photo").replaceChildren(makePhoto(item,false));
+  $("large-actions").replaceChildren(makeActions(item,true));
+  $("zoom-dialog").showModal();
+}
+$("close-zoom").onclick=()=>$("zoom-dialog").close();
+function makeCard(item) {
+  const id = identity(item);
+  const answer = answers.get(id);
+  const card = document.createElement("article");
+  card.dataset.reviewed = String(Boolean(answer));
+  card.dataset.picked = String(picked.has(id));
+  const title = document.createElement("div");
+  title.className = "card-title";
+  const park = document.createElement("strong");
+  park.textContent = item.park_name;
+  const time = document.createElement("small");
+  time.textContent = item.date === days[0] ? "Март" : "Июль";
+  time.title = "Контрольная съёмка "+item.reference_date;
+  title.append(park,time);
+
+  const photo = makePhoto(item,true);
+
+  const proposal = document.createElement("div");
+  proposal.className = "proposal";
+  if ($("hints").checked) {
+    const hint = item.suggestion === null ? "Оцени вручную" :
+      (item.suggestion === 1 ? "Подсказка: зелень" : "Подсказка: фон");
+    const text = document.createElement("b");text.textContent=hint;
+    if (hintEligible(item)) {
+      const label=document.createElement("label");label.className="check";
+      const pick=document.createElement("input");pick.type="checkbox";pick.checked=picked.has(id);
+      pick.setAttribute("aria-label","Отметить подсказку для "+item.point_id);
+      pick.addEventListener("change",()=>{
+        if (pick.checked) picked.add(id); else picked.delete(id);
+        card.dataset.picked=String(pick.checked);syncBatch();
+      });
+      label.append(pick,text);
+      proposal.append(label);
+    } else proposal.append(text);
+    proposal.title = "RGB-сигнал зелени "+item.green_signal_pct+"%; тёмная область "+item.dark_pct+"%";
+  }
+
+  const actions = makeActions(item);
+  const lighting=document.createElement("select");lighting.className="light";
+  lighting.setAttribute("aria-label","Освещение для "+item.point_id);
+  for (const [key,label] of Object.entries(lightText)) option(lighting,key,label);
+  lighting.value=draftLight.get(id)||answer?.lighting||"unknown";
+  lighting.disabled=item.reference_date.includes("/");
+  if (lighting.disabled) lighting.title="Освещение неизвестно для мартовской мозаики";
+  lighting.addEventListener("change",()=>{
+    draftLight.set(id,lighting.value);
+    const previous=answers.get(id);
+    if (previous) {persist({...previous,lighting:lighting.value});report();}
+  });
+  const result=document.createElement("small");result.className="status";
+  result.textContent = answer ? "Ответ · "+choices[selectedChoice(answer)].result : "Без ответа";
+  card.append(title,photo,proposal,actions,lighting,result);
+  return card;
+}
+function render() {
+  const filters = data.samples.filter(item=>
+    item.core === (mode==="core") && (!$("date").value || $("date").value===item.date)
+    && (!$("park").value || $("park").value===item.park_id)
+    && (!$("pending").checked || !answers.has(identity(item))));
+  if (mode==="reserve") {
+    filters.sort((a,b)=>a.reserve_order-b.reserve_order || a.date.localeCompare(b.date) ||
+      a.park_id.localeCompare(b.park_id) || a.point_id.localeCompare(b.point_id));
+  }
+  const pages = Math.ceil(filters.length/pageSize);
+  page = Math.max(0,Math.min(page,pages-1));
+  displayed = filters.slice(page*pageSize,(page+1)*pageSize);
+  $("cards").replaceChildren(...displayed.map(makeCard));
+  $("range").textContent = pages ? "Страница "+(page+1)+" из "+pages : "Нет ячеек";
+  $("prev").disabled = page===0;
+  $("next").disabled = page+1>=pages;
+  $("core").setAttribute("aria-pressed",String(mode==="core"));
+  $("reserve").setAttribute("aria-pressed",String(mode==="reserve"));
+  report();syncBatch();
+}
+function resetPage() { page=0;picked.clear();notice("");render(); }
+for (const name of ["core","reserve"]) $(name).onclick=()=>{mode=name;resetPage();};
+for (const id of ["date","park","pending","hints"]) $(id).onchange=resetPage;
+$("prev").onclick=()=>{page--;picked.clear();render();};
+$("next").onclick=()=>{page++;picked.clear();render();};
+$("pick-page").onclick=()=>{
+  const keys=displayed.filter(hintEligible).map(identity);
+  const clear=keys.every(id=>picked.has(id));
+  for (const id of keys) { if (clear) picked.delete(id); else picked.add(id); }
+  render();
+};
+$("confirm").onclick=()=>{
+  const selected=displayed.filter(item=>hintEligible(item)&&picked.has(identity(item)));
+  for (const item of selected) saveChoice(item,item.suggestion===1?"yes":"no");
+  notice("Подтверждено на странице: "+selected.length+".");
+  render();
+};
+$("export").onclick=()=>{
+  const annotations=data.samples.map(item=>answers.get(identity(item))).filter(Boolean);
+  const documentBytes=JSON.stringify({
+    schema_version:1,manifest_sha256:data.manifest_sha256,annotations
+  },null,2)+"\n";
+  const url=URL.createObjectURL(new Blob([documentBytes],{type:"application/json"}));
+  const a=document.createElement("a");
+  a.href=url;a.download="nyc-reviewed-annotations.json";a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),2000);
+};
+$("restore").onchange=async e=>{
+  const file=e.target.files[0]; if (!file) return;
+  try {
+    const uploaded=JSON.parse(await file.text());
+    if (uploaded.schema_version!==1 ||
+      ![data.manifest_sha256,...data.previous_manifest_sha256].includes(uploaded.manifest_sha256) ||
+      !Array.isArray(uploaded.annotations)) throw Error("Ответы относятся к другой выборке.");
+    const checked=uploaded.annotations.map(validate);
+    if (new Set(checked.map(identity)).size!==checked.length) throw Error("В ответах есть повторяющиеся ячейки.");
+    let imported=0, conflicts=0;
+    for (const row of checked) {
+      const old=answers.get(identity(row));
+      if (!old) {persist(row);imported++;}
+      else if (old.status!==row.status || old.label!==row.label || old.lighting!==row.lighting) conflicts++;
+    }
+    notice("Добавлено ответов: "+imported+(conflicts?". Сохранены текущие ответы в "+conflicts+" конфликтующих ячейках.":"."));
+    render();
+  } catch (error) { notice(error.message); }
+  finally { e.target.value=""; }
+};
+for (const date of days) option($("date"),date,date===days[0]?"Март":"Июль");
+for (const [id,name] of [...parks].sort((a,b)=>a[1].localeCompare(b[1]))) option($("park"),id,name);
+loadAnswers();render();
+</script>
+</body>
+</html>

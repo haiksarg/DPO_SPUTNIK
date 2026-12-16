@@ -1,0 +1,5 @@
+park_id,spring_date,summer_date,common_valid_area_ha,common_coverage_pct,spring_vegetation_pct,summer_vegetation_pct,change_pp,quality_flag
+B073,2022-03-18,2022-07-19,189.5501,97.91,5.24,84.93,79.69,ok
+M010,2022-03-18,2022-07-19,321.2093,94.61,12.72,78.83,66.10,ok
+M058,2022-03-18,2022-07-19,7.9535,100.00,6.04,81.06,75.02,ok
+X010,2022-03-18,2022-07-19,49.2529,96.70,17.66,81.26,63.60,ok

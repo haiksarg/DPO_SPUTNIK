@@ -1,0 +1,101 @@
+[
+  {
+    "season": "spring",
+    "park_id": "B073",
+    "park_name": "Prospect Park",
+    "reference_date": "2022-03-16/2022-03-30",
+    "date_options": [
+      "2022-03-16",
+      "2022-03-30"
+    ],
+    "status": "date_range",
+    "source": "NYC OTI / NYC_Orthos_2022",
+    "valid_coverage": 1.0,
+    "sha256": "abe44a91bb61ee75d6653a596139aaf7239be442f557c3eb79cadf618d9bd4f4",
+    "park_cut": "orthos/spring/B073.tif"
+  },
+  {
+    "season": "summer",
+    "park_id": "B073",
+    "park_name": "Prospect Park",
+    "reference_date": "2022-07-19",
+    "date_options": [],
+    "status": "confirmed",
+    "source": "USDA NAIP / ny_m_4007317_sw_18_060_20220719",
+    "valid_coverage": 1.0,
+    "sha256": "ce5d650d8c89a2f761dc803c29c5ea09c3ad13dd474aaf6b0103f27a0c6923d4",
+    "park_cut": "orthos/summer/B073.tif"
+  },
+  {
+    "season": "spring",
+    "park_id": "M010",
+    "park_name": "Central Park",
+    "reference_date": "2022-03-18",
+    "date_options": [],
+    "status": "confirmed",
+    "source": "NYC OTI / NYC_Orthos_2022",
+    "valid_coverage": 1.0,
+    "sha256": "0707b20a5d4e760276ecef3191bb132d23d99a38d05500923d0e4ef259ab22a4",
+    "park_cut": "orthos/spring/M010.tif"
+  },
+  {
+    "season": "summer",
+    "park_id": "M010",
+    "park_name": "Central Park",
+    "reference_date": "2022-07-19",
+    "date_options": [],
+    "status": "confirmed",
+    "source": "USDA NAIP / ny_m_4007309_sw_18_060_20220719",
+    "valid_coverage": 1.0,
+    "sha256": "3d649d2b158d01a7ab57eb943b492f92fa97f829b47a46d002e4e5a4eaaca1d1",
+    "park_cut": "orthos/summer/M010.tif"
+  },
+  {
+    "season": "spring",
+    "park_id": "M058",
+    "park_name": "Marcus Garvey Park",
+    "reference_date": "2022-03-18",
+    "date_options": [],
+    "status": "confirmed",
+    "source": "NYC OTI / NYC_Orthos_2022",
+    "valid_coverage": 1.0,
+    "sha256": "7c802b52f99fefa3c2c73b358741481056ceb4b20ef1d02f0719b1c7c9b17574",
+    "park_cut": "orthos/spring/M058.tif"
+  },
+  {
+    "season": "summer",
+    "park_id": "M058",
+    "park_name": "Marcus Garvey Park",
+    "reference_date": "2022-07-19",
+    "date_options": [],
+    "status": "confirmed",
+    "source": "USDA NAIP / ny_m_4007309_sw_18_060_20220719",
+    "valid_coverage": 1.0,
+    "sha256": "ccc69d9d7f5b2e887e21ee5dcf07088b3d6bc8bb39419018b19e5cdf24cbec12",
+    "park_cut": "orthos/summer/M058.tif"
+  },
+  {
+    "season": "spring",
+    "park_id": "X010",
+    "park_name": "Crotona Park",
+    "reference_date": "2022-03-16",
+    "date_options": [],
+    "status": "confirmed",
+    "source": "NYC OTI / NYC_Orthos_2022",
+    "valid_coverage": 1.0,
+    "sha256": "e09df8d684d96828e051b9b81ec1d7eba62b56ad705d78689c1c46ef0bed80c1",
+    "park_cut": "orthos/spring/X010.tif"
+  },
+  {
+    "season": "summer",
+    "park_id": "X010",
+    "park_name": "Crotona Park",
+    "reference_date": "2022-07-19",
+    "date_options": [],
+    "status": "confirmed",
+    "source": "USDA NAIP / ny_m_4007309_ne_18_060_20220719",
+    "valid_coverage": 1.0,
+    "sha256": "d8dc82ab8144f5e85cbb8100a82dde783b6610b4df8ef91b91b996e793abc8cf",
+    "park_cut": "orthos/summer/X010.tif"
+  }
+]

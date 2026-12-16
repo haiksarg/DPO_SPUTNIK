@@ -11,6 +11,7 @@ class Scene:
     red: Path
     nir: Path
     valid: Path
+    rgb: Path | None = None
 
     @classmethod
     def from_manifest(cls, path: Path) -> "Scene":
@@ -26,10 +27,14 @@ class Scene:
         acquisition_date = date.fromisoformat(payload["date"])
         if acquisition_date.isoformat() != payload["date"]:
             raise ValueError(f"{path}: date must use YYYY-MM-DD")
+        rgb = payload.get("rgb", "rgb.tif")
+        if not isinstance(rgb, str) or not rgb.strip():
+            raise ValueError(f"{path}: rgb must be a file path")
         return cls(
             scene_id=payload["scene_id"],
             date=acquisition_date,
             red=path.parent / payload["red"],
             nir=path.parent / payload["nir"],
             valid=path.parent / payload["valid"],
+            rgb=path.parent / rgb,
         )
