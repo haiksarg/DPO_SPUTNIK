@@ -1,0 +1,19 @@
+{
+  "url": "https://github.com/haiksarg/DPO_SPUTNIK/releases/download/nyc-inputs-v1/nyc-inputs-v1.zip",
+  "sha256": "72159b3d1669357bbf7e920f8fd60b3f79f582bb567ef3aa36c121575e09acc9",
+  "files": {
+    "NYC-Data/data/parks.gpkg": "b8e4e0793071212db50e0156d2659d144e492bb46bba20742892112547e0294c",
+    "NYC-Data/data/scenes/2022-03-18/nir.tif": "59eff2951648f629a1c7d58af486854e8dc52a5d5337eccae96c146ba60c67fa",
+    "NYC-Data/data/scenes/2022-03-18/red.tif": "abc096071238941cd3cef563eb5ab13291aebffd8454ea08f7cef63cac0f2d53",
+    "NYC-Data/data/scenes/2022-03-18/rgb.tif": "d48a5a42689a7d12cac4696e1cb49d0a515b95f93123fa1d4ae8c9c026c134a8",
+    "NYC-Data/data/scenes/2022-03-18/scene.json": "24c1f3ce856577e53e500a5657151ee2dc595ddde48d2746bb511438687295b3",
+    "NYC-Data/data/scenes/2022-03-18/valid.tif": "2a513e4516de6e8660ae9b6aac36abd877e33a8e31393c4ff83cbb3551588227",
+    "NYC-Data/data/scenes/2022-07-19/nir.tif": "536a059d512b866c7df16307a394011032191a55d8872f35dbcab7175fdfd8ee",
+    "NYC-Data/data/scenes/2022-07-19/red.tif": "4f161fb40ca063527d00506647abd5c8b1144075d61dccd510591a6c6acb61c1",
+    "NYC-Data/data/scenes/2022-07-19/rgb.tif": "8ec6e5328daf83c6e355a48e300214315cb887001930697111a8b2d32ba1803c",
+    "NYC-Data/data/scenes/2022-07-19/scene.json": "8658172a28fbe1658de7522fcf3075a2b28d920054156f6272d004ee2d83df38",
+    "NYC-Data/data/scenes/2022-07-19/valid.tif": "98f85d1b09495766dd732d9504cde10c0b6ed258dd5a09491fa45392468e2e8a",
+    "NYC-Evaluation/reference.gpkg": "f3a39fe4c0170f1e418362d6c3e4b546b067ccea3ed5a0f141ec06175d5eedb5",
+    "SOURCES.md": "04f42616fa5821c4c6f8b6ab1a959d1a27aa0315fef9b7262bcc6f372fef8f7b"
+  }
+}

@@ -1,0 +1,14 @@
+**
+!Dockerfile
+!pyproject.toml
+!configs/
+!configs/nyc-2022.json
+!configs/nyc-public-inputs.json
+!src/
+!src/**
+!tests/
+!tests/**
+**/__pycache__/
+**/*.pyc
+**/*.egg-info/
+**/.DS_Store

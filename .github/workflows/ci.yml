@@ -10,6 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -17,3 +19,84 @@ jobs:
       - run: python -m ruff check .
       - run: python -m ruff format --check .
       - run: python -m pytest -q
+
+  container:
+    needs: quality
+    runs-on: ubuntu-latest
+    env:
+      DPO_SOURCE_COMMIT: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Configure Compose
+        run: |
+          mkdir -p runs
+          echo "DPO_UID=$(id -u)" >> "$GITHUB_ENV"
+          echo "DPO_GID=$(id -g)" >> "$GITHUB_ENV"
+          docker compose config --quiet
+      - name: Build tested runtime
+        run: docker compose build analyze
+      - name: Inspect runtime
+        run: |
+          test "$(docker image inspect --format '{{.Config.User}}' dpo-sputnik:"$DPO_SOURCE_COMMIT")" = 10001:10001
+          test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' dpo-sputnik:"$DPO_SOURCE_COMMIT")" = "$DPO_SOURCE_COMMIT"
+          docker compose run --rm --entrypoint sh analyze -eu -c '
+            test "$(id -u)" -ne 0
+            test ! -e /build
+            ! command -v pytest
+            ! command -v ruff
+            grep -q "^CapEff:[[:space:]]*0000000000000000$" /proc/self/status
+            grep -q "^NoNewPrivs:[[:space:]]*1$" /proc/self/status
+            touch /tmp/probe
+            if touch /app/runs/../write-probe; then exit 1; fi
+          '
+      - name: Fetch and verify public inputs
+        run: docker compose run --rm inputs
+      - name: Run full analysis without network
+        run: docker compose run --rm analyze
+      - name: Compare with the accepted v1.0 package
+        run: |
+          curl --fail --silent --show-error --location --retry 2 \
+            --output "$RUNNER_TEMP/nyc-v1.0.zip" \
+            https://github.com/haiksarg/DPO_SPUTNIK/releases/download/v1.0/nyc-v1.0.zip
+          echo "95875efd34bb42e0b32f7abd21841ea75ca472c775a4c2a89b9401525200c21b  $RUNNER_TEMP/nyc-v1.0.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/nyc-v1.0.zip" -d runs/baseline
+          docker compose run --rm -T --entrypoint python analyze - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from dpo_sputnik.comparison import compare_results
+          from dpo_sputnik.provenance import write_json
+
+          expected = Path("runs/baseline/DPO_SPUTNIK-NYC")
+          actual = Path("runs/nyc-2022/results")
+          report = compare_results(expected, actual)
+          # This smoke test compares science outputs across code revisions.
+          report["checks"].pop("source_commit")
+          report["passed"] = all(report["checks"].values())
+          write_json(Path("runs/container-smoke.json"), report)
+          assert report["passed"], report
+          run = json.loads((actual / "run.json").read_text())
+          assert run["environment"]["git_commit"] == os.environ["DPO_SPUTNIK_SOURCE_COMMIT"]
+          assert (actual / "parks.qgz").stat().st_size
+          assert (actual / "map.png").stat().st_size
+          PY
+      - name: Check controlled failure
+        run: |
+          if docker compose run --rm analyze run --config configs/missing.json --run-dir runs/invalid-input; then
+            echo 'Expected a missing input to stop the pipeline' >&2
+            exit 1
+          fi
+          test ! -e runs/invalid-input/results
+          test -f runs/invalid-input/run.json
+          grep -q '"status": "failed"' runs/invalid-input/run.json
+      - name: Save container reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: container-reports
+          path: |
+            runs/container-smoke.json
+            runs/nyc-2022/results/run.json
+            runs/invalid-input/run.json

@@ -2,9 +2,10 @@
 
 ## Команда расчёта
 
-Конфигурация `configs/nyc-2022.json` задаёт Нью-Йорк, EPSG:32618, весну и лето 2022 года и подтверждённый порог NDVI 0,50. Распакуйте оба командных архива в `runs/nyc-inputs/`, сохраняя каталоги `NYC-Data/` и `NYC-Evaluation/`. Пути считаются относительно конфигурации.
+Конфигурация `configs/nyc-2022.json` задаёт Нью-Йорк, EPSG:32618, весну и лето 2022 года и подтверждённый порог NDVI 0,50. Загрузите публичные входы командой ниже или положите каталоги `NYC-Data/` и `NYC-Evaluation/` из командных архивов в `runs/nyc-inputs/`. Скачивание и расчёт доступны также [в Docker](docker.md). Пути в JSON считаются относительно конфигурации.
 
 ```bash
+dpo-sputnik fetch-inputs --manifest configs/nyc-public-inputs.json --destination runs/nyc-inputs
 dpo-sputnik run --config configs/nyc-2022.json --run-dir runs/candidate-01
 ```
 
