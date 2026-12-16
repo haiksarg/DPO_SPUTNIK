@@ -2,6 +2,7 @@ import hashlib
 import json
 import os
 import platform
+import re
 import subprocess
 from importlib.metadata import version
 from pathlib import Path
@@ -52,6 +53,9 @@ def environment() -> dict:
             source = {"git_commit": commit, "git_dirty": bool(changes)}
     except (OSError, subprocess.CalledProcessError):
         pass
+    revision = os.environ.get("DPO_SPUTNIK_SOURCE_COMMIT", "")
+    if source["git_commit"] is None and re.fullmatch(r"[a-f0-9]{40}", revision):
+        source["git_commit"] = revision
     return {
         **source,
         "python": platform.python_version(),

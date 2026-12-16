@@ -7,6 +7,7 @@ from dpo_sputnik.comparison import compare_results
 from dpo_sputnik.mask import write_mask
 from dpo_sputnik.pipeline import run_project
 from dpo_sputnik.provenance import write_json
+from dpo_sputnik.public_inputs import fetch_inputs
 from dpo_sputnik.release import build_manifest, verify_manifest
 from dpo_sputnik.scene import Scene
 
@@ -21,6 +22,9 @@ def main(argv: list[str] | None = None) -> None:
     run = commands.add_parser("run", help="Run the analysis for both dates")
     run.add_argument("--config", type=Path, required=True)
     run.add_argument("--run-dir", type=Path, required=True, help="A new run directory")
+    fetch = commands.add_parser("fetch-inputs", help="Download and verify public inputs")
+    fetch.add_argument("--manifest", type=Path, required=True)
+    fetch.add_argument("--destination", type=Path, required=True)
     compare = commands.add_parser(
         "compare", help="Compare two independently produced runs"
     )
@@ -53,6 +57,8 @@ def main(argv: list[str] | None = None) -> None:
             write_mask(scene, args.threshold, args.output)
         elif args.command == "run":
             print(run_project(args.config, args.run_dir))
+        elif args.command == "fetch-inputs":
+            print(fetch_inputs(args.manifest, args.destination))
         elif args.command == "compare":
             if any(
                 args.output.resolve().is_relative_to(path.resolve())

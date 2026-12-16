@@ -1,0 +1,21 @@
+x-cli: &cli
+  image: dpo-sputnik:${DPO_SOURCE_COMMIT:-local}
+  build:
+    context: .
+    args:
+      SOURCE_COMMIT: ${DPO_SOURCE_COMMIT:-unknown}
+  user: "${DPO_UID:-10001}:${DPO_GID:-10001}"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs: ["/tmp:size=64m,mode=1777"]
+  volumes:
+    - ./runs:/app/runs
+
+services:
+  inputs:
+    <<: *cli
+    command: [fetch-inputs, --manifest, configs/nyc-public-inputs.json, --destination, runs/nyc-inputs]
+  analyze:
+    <<: *cli
+    network_mode: none
